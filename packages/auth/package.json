@@ -1,0 +1,24 @@
+{
+  "name": "@aksena/auth",
+  "type": "module",
+  "exports": {
+    ".": {
+      "default": "./src/index.ts"
+    },
+    "./*": {
+      "default": "./src/*.ts"
+    }
+  },
+  "scripts": {},
+  "dependencies": {
+    "@aksena/db": "workspace:*",
+    "@aksena/env": "workspace:*",
+    "better-auth": "catalog:",
+    "dotenv": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@aksena/config": "workspace:*",
+    "typescript": "catalog:"
+  }
+}
