@@ -1,0 +1,66 @@
+// Missions system - daily, weekly, and one-time tasks for user engagement
+model Mission {
+  id            String          @id @default(cuid())
+  slug          String          @unique // Unique identifier for code reference
+  name          String
+  description   String
+  category      MissionCategory
+  type          MissionType
+  requiredLevel Int             @default(1) // Minimum user level to unlock this mission
+  maxLevel      Int?            // Max user level where this mission is available (null = always available)
+  xpReward      Int             @default(5) // XP points awarded on completion
+  pointReward   Int             @default(0) // Bonus points awarded
+  criteria      Json            // What the user must do (e.g. { type: "scroll_page", page: "home", duration: 30 })
+  sortOrder     Int             @default(0) // For ordering missions in the UI
+  isActive      Boolean         @default(true)
+  createdAt     DateTime        @default(now())
+
+  // Relations
+  userMissions UserMission[]
+
+  @@index([category])
+  @@index([requiredLevel])
+  @@index([isActive])
+  @@map("mission")
+}
+
+// User's mission progress and completion tracking
+model UserMission {
+  id             String            @id @default(cuid())
+  userId         String
+  user           User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  missionId      String
+  mission        Mission           @relation(fields: [missionId], references: [id], onDelete: Cascade)
+  status         UserMissionStatus @default(ACTIVE)
+  progress       Int               @default(0) // Current progress toward completion
+  progressTarget Int               @default(1) // Target value for completion
+  startedAt      DateTime          @default(now())
+  completedAt    DateTime?
+  xpAwarded      Int               @default(0) // Actual XP awarded (0 until completed)
+
+  @@unique([userId, missionId])
+  @@index([userId])
+  @@index([missionId])
+  @@index([status])
+  @@map("user_mission")
+}
+
+enum MissionCategory {
+  ONBOARDING  // New user tasks
+  READING     // Reading-related missions
+  SOCIAL      // Community interaction missions
+  EXPLORATION // Exploring app features
+  COLLECTION  // Book collection missions
+}
+
+enum MissionType {
+  ONE_TIME // Can only be completed once
+  DAILY    // Resets daily
+  WEEKLY   // Resets weekly
+}
+
+enum UserMissionStatus {
+  ACTIVE    // Mission is in progress
+  COMPLETED // Mission has been completed
+  EXPIRED   // Mission expired without completion
+}

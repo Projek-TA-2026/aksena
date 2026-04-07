@@ -1,0 +1,153 @@
+// Community features: Clubs, Discussions, and Activity
+model Club {
+  id            String    @id @default(cuid())
+  name          String
+  description   String?   @db.Text
+  image         String?
+  ownerId       String
+  owner         User      @relation("ClubOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  members       ClubMember[]
+  posts         Post[]
+  isPrivate     Boolean   @default(false)
+  category      String?   // "Fiksi", "Non-Fiksi", etc.
+  location      String?   // For offline clubs
+  latitude      Float?
+  longitude     Float?
+  memberCount   Int       @default(0)
+  postCount     Int       @default(0)
+  slug          String?   @unique
+  events        Event[]
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([ownerId])
+  @@map("club")
+}
+
+model ClubMember {
+  id        String   @id @default(cuid())
+  clubId    String
+  club      Club     @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation("ClubMember", fields: [userId], references: [id], onDelete: Cascade)
+  role      ClubRole @default(MEMBER)
+  joinedAt  DateTime @default(now())
+
+  @@unique([clubId, userId])
+  @@map("club_member")
+}
+
+enum ClubRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+model Post {
+  id          String   @id @default(cuid())
+  title       String?
+  content     String   @db.Text
+  authorId    String
+  author      User     @relation("PostAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  clubId      String?
+  club        Club?    @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  bookId      String?
+  book        Book?    @relation(fields: [bookId], references: [id], onDelete: SetNull)
+  comments    Comment[]
+  likes       PostLike[]
+  likesCount  Int      @default(0)
+  viewCount   Int      @default(0)
+  isPinned    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([authorId])
+  @@index([clubId])
+  @@index([createdAt])
+  @@map("post")
+}
+
+model Comment {
+  id         String   @id @default(cuid())
+  content    String   @db.Text
+  authorId   String
+  author     User     @relation("CommentAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  postId     String
+  post       Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  parentId   String?
+  parent     Comment? @relation("CommentReplies", fields: [parentId], references: [id])
+  replies    Comment[] @relation("CommentReplies")
+  likesCount Int      @default(0)
+  isEdited   Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([authorId])
+  @@index([postId])
+  @@index([createdAt])
+  @@map("comment")
+}
+
+model ReadingGroup {
+  id          String   @id @default(cuid())
+  name        String
+  description String?  @db.Text
+  bookId      String
+  book        Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  startDate   DateTime
+  endDate     DateTime?
+  status      ReadingGroupStatus @default(ACTIVE)
+  members     ReadingGroupMember[]
+  createdAt   DateTime @default(now())
+
+  @@map("reading_group")
+}
+
+model ReadingGroupMember {
+  id              String       @id @default(cuid())
+  groupId         String
+  group           ReadingGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  userId          String
+  user            User         @relation("ReadingGroupMember", fields: [userId], references: [id], onDelete: Cascade)
+  progressPercent Float        @default(0)
+  joinedAt        DateTime     @default(now())
+
+  @@unique([groupId, userId])
+  @@map("reading_group_member")
+}
+
+enum ReadingGroupStatus {
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+model PostLike {
+  id        String   @id @default(cuid())
+  postId    String
+  userId    String
+  createdAt DateTime @default(now())
+
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, userId])
+  @@index([postId])
+  @@index([userId])
+  @@map("post_likes")
+}
+
+model UserFollow {
+  id          String   @id @default(cuid())
+  followerId  String
+  followingId String
+  createdAt   DateTime @default(now())
+
+  follower    User     @relation("Following", fields: [followerId], references: [id], onDelete: Cascade)
+  following   User     @relation("Followers", fields: [followingId], references: [id], onDelete: Cascade)
+
+  @@unique([followerId, followingId])
+  @@index([followerId])
+  @@index([followingId])
+  @@map("user_follows")
+}

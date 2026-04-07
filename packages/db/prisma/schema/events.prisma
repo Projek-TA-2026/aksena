@@ -1,0 +1,64 @@
+// Event management for online/offline community events
+
+enum EventType {
+  ONLINE
+  OFFLINE
+  HYBRID
+}
+
+enum EventRole {
+  ORGANIZER
+  CO_HOST
+  ATTENDEE
+}
+
+enum RSVPStatus {
+  GOING
+  INTERESTED
+  NOT_GOING
+}
+
+model Event {
+  id             String    @id @default(cuid())
+  title          String
+  description    String?   @db.Text
+  eventType      EventType
+  coverImage     String?
+  location       String?
+  latitude       Float?
+  longitude      Float?
+  eventDate      DateTime
+  endDate        DateTime?
+  maxParticipants Int?
+  hostId         String
+  host           User      @relation("EventHost", fields: [hostId], references: [id], onDelete: Cascade)
+  clubId         String?
+  club           Club?     @relation(fields: [clubId], references: [id], onDelete: SetNull)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  rsvps EventRSVP[]
+
+
+  @@index([hostId])
+  @@index([clubId])
+  @@index([eventDate])
+  @@index([eventType])
+  @@map("event")
+}
+
+model EventRSVP {
+  id        String    @id @default(cuid())
+  eventId   String
+  event     Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User      @relation("EventRSVPUser", fields: [userId], references: [id], onDelete: Cascade)
+  status    RSVPStatus @default(GOING)
+  createdAt DateTime  @default(now())
+
+  @@unique([eventId, userId])
+  @@index([eventId])
+  @@index([userId])
+  @@index([status])
+  @@map("event_rsvp")
+}
