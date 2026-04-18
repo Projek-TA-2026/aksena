@@ -1,0 +1,31 @@
+// Marketplace listings from external platforms (Tokopedia, Shopee)
+
+enum MarketplacePlatform {
+  TOKOPEDIA
+  SHOPEE
+}
+
+model MarketplaceListing {
+  id            String              @id @default(cuid())
+  bookId        String
+  book          Book                @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  platform      MarketplacePlatform
+  externalId    String
+  title         String
+  price         Int
+  originalPrice Int?
+  url           String
+  affiliateUrl  String?
+  sellerName    String?
+  sellerRating  Float?
+  stock         Int?
+  lastFetchedAt DateTime            @default(now())
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+
+  @@unique([platform, externalId])
+  @@index([bookId])
+  @@index([platform])
+  @@index([price])
+  @@map("marketplace_listing")
+}

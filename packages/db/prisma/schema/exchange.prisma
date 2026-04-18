@@ -1,0 +1,130 @@
+// Book exchange and donation system
+model Exchange {
+  id            String         @id @default(cuid())
+  ownerId       String
+  owner         User           @relation("ExchangeOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  type          ExchangeType
+  status        ExchangeStatus @default(PENDING)
+  title         String         // Title of the exchange listing
+  description   String?        @db.Text
+  condition     BookCondition  @default(GOOD)
+  isFree        Boolean        @default(false) // Free donation vs exchange
+  pointsPrice   Int?           // Points required (null if free)
+  location         String?        // City/area for pickup
+  latitude         Float?
+  longitude        Float?
+  showExactLocation Boolean @default(false) // Privacy toggle - false = show area only, true = show exact
+  notes            String?
+  imageUrls     String[]       // Photos of the book
+  imagePublicIds String[]      @default([]) // Cloudinary public IDs for lifecycle cleanup
+  qrCodeToken   String?        @unique // QR code verification token
+  viewsCount    Int            @default(0)
+  requestCount  Int            @default(0)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  expiresAt     DateTime?      // Auto-expire listings
+  completedAt  DateTime?
+  
+  // Relations
+  books         ExchangeBook[]
+  requests      ExchangeRequest[]
+  histories     ExchangeHistory[]
+
+  @@index([ownerId])
+  @@index([type])
+  @@index([status])
+  @@index([createdAt])
+  @@map("exchange")
+}
+
+enum ExchangeType {
+  DONATION    // Free book donation
+  EXCHANGE    // Points-based exchange
+  BOTH        // Can be either
+}
+
+enum ExchangeStatus {
+  PENDING     // Awaiting review
+  ACTIVE      // Listed and available
+  RESERVED    // Someone has requested it
+  COMPLETED   // Successfully exchanged
+  CANCELLED   // Cancelled by owner
+  EXPIRED     // Listing expired
+}
+
+enum BookCondition {
+  LIKE_NEW    // Perfect condition
+  VERY_GOOD   // Minor wear
+  GOOD        // Normal wear
+  ACCEPTABLE  // Visible wear but usable
+}
+
+// Books included in an exchange listing
+model ExchangeBook {
+  id          String   @id @default(cuid())
+  exchangeId  String
+  exchange    Exchange @relation(fields: [exchangeId], references: [id], onDelete: Cascade)
+  bookId      String?
+  book        Book?    @relation(fields: [bookId], references: [id], onDelete: SetNull)
+  title       String   // Title if not matched to catalog
+  author      String?  // Author if not matched
+  isbn        String?
+  description String?  @db.Text
+  createdAt   DateTime @default(now())
+
+  @@index([exchangeId])
+  @@index([bookId])
+  @@map("exchange_book")
+}
+
+// Requests for an exchange listing
+model ExchangeRequest {
+  id          String            @id @default(cuid())
+  exchangeId  String
+  exchange    Exchange          @relation(fields: [exchangeId], references: [id], onDelete: Cascade)
+  requesterId String
+  requester   User              @relation("ExchangeRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  message     String?           @db.Text
+  status      ExchangeRequestStatus @default(PENDING)
+  pointsOffered Int?            // Points the requester is offering
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  respondedAt DateTime?
+
+  @@unique([exchangeId, requesterId])
+  @@index([exchangeId])
+  @@index([requesterId])
+  @@index([status])
+  @@map("exchange_request")
+}
+
+enum ExchangeRequestStatus {
+  PENDING     // Awaiting owner response
+  ACCEPTED    // Owner accepted
+  REJECTED    // Owner rejected
+  CANCELLED   // Requester cancelled
+  COMPLETED   // Exchange completed
+}
+
+// Exchange history log
+model ExchangeHistory {
+  id            String   @id @default(cuid())
+  exchangeId    String
+  exchange      Exchange @relation(fields: [exchangeId], references: [id], onDelete: Cascade)
+  fromUserId    String
+  fromUser      User     @relation("ExchangeFromUser", fields: [fromUserId], references: [id], onDelete: Cascade)
+  toUserId      String
+  toUser        User     @relation("ExchangeToUser", fields: [toUserId], references: [id], onDelete: Cascade)
+  bookTitle     String
+  exchangeType  ExchangeType
+  pointsAmount  Int?     // Points transferred
+  completedAt   DateTime @default(now())
+  ratingGiven   Float?   // Rating given to the other party
+  review        String?
+
+  @@index([exchangeId])
+  @@index([fromUserId])
+  @@index([toUserId])
+  @@index([completedAt])
+  @@map("exchange_history")
+}
