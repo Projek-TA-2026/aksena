@@ -1,0 +1,305 @@
+// Book model for storing book metadata from external APIs
+model Book {
+  id            String   @id @default(cuid())
+  olid          String?  @unique // Open Library ID
+  isbn10        String?  @unique
+  isbn13        String?  @unique
+  title         String
+  subtitle      String?
+  authors       String[] // Array of author names
+  description   String?  @db.Text
+  coverUrl      String?
+  publisher     String?
+  publishedYear Int?
+  pageCount     Int?
+  language      String?
+  genres        String[] // Array of genre tags
+  subjects      String[] // Array of subjects
+  averageRating Float?
+  ratingCount   Int      @default(0)
+  contentRating String?  // Age-based rating (e.g., "All Ages", "13+")
+  contentWarning String? // Content warnings
+  isEbook       Boolean  @default(false)
+  ebookUrl      String?
+  previewUrl    String?  // Google Books preview URL
+  libraryCount  Int      @default(0) // Number of libraries with this book
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Relations
+  userBooks     UserBook[]
+  ratings       BookRating[]
+  editions      BookEdition[]
+  exchanges     ExchangeBook[]
+  posts         Post[]
+  readingGroups ReadingGroup[]
+  libraryCollections LibraryCollection[]
+  ebooks        EBook[]
+  marketplaceListings MarketplaceListing[]
+
+  @@index([title])
+  @@index([authors])
+  @@index([genres])
+  @@index([publishedYear])
+  @@map("book")
+}
+
+// Book editions for different formats
+model BookEdition {
+  id            String   @id @default(cuid())
+  bookId        String
+  book          Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  editionKey    String?  // Open Library edition ID
+  format        String   // "hardcover", "paperback", "ebook", "audiobook"
+  isbn10        String?
+  isbn13        String?
+  pageCount     Int?
+  language      String?
+  publisher     String?
+  publishedDate String?
+  coverUrl      String?
+  createdAt     DateTime @default(now())
+
+  @@index([bookId])
+  @@index([format])
+  @@map("book_edition")
+}
+
+// User's personal book collection
+model UserBook {
+  id          String           @id @default(cuid())
+  userId      String
+  bookId      String
+  book        Book             @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status      UserBookStatus   @default(WANT_TO_READ)
+  rating      Float?           // User's rating (0-5)
+  isFavorite  Boolean          @default(false)
+  notes       String?          @db.Text // Personal notes about the book
+  addedAt     DateTime         @default(now())
+  startedAt   DateTime?
+  finishedAt  DateTime?
+  
+  // Relations
+  progress    ReadingProgress?
+  review      BookRating?
+
+  @@unique([userId, bookId])
+  @@index([userId])
+  @@index([bookId])
+  @@index([status])
+  @@map("user_book")
+}
+
+enum UserBookStatus {
+  WANT_TO_READ
+  READING
+  COMPLETED
+  DROPPED
+}
+
+// Reading progress tracking
+model ReadingProgress {
+  id              String   @id @default(cuid())
+  userBookId      String   @unique
+  userBook        UserBook @relation(fields: [userBookId], references: [id], onDelete: Cascade)
+  currentPage     Int      @default(0)
+  totalPages      Int
+  percentage      Float    @default(0)
+  lastReadAt      DateTime @default(now())
+  readingSpeed    Int?     // Pages per hour estimate
+  estimatedTimeRemaining Int? // Minutes remaining
+  sessionCount    Int      @default(0)
+  totalReadingTime Int     @default(0) // Total minutes spent reading
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  // Daily reading sessions for analytics
+  sessions        ReadingSession[]
+
+  @@index([userBookId])
+  @@map("reading_progress")
+}
+
+// Individual reading sessions for analytics
+model ReadingSession {
+  id              String   @id @default(cuid())
+  progressId      String
+  progress        ReadingProgress @relation(fields: [progressId], references: [id], onDelete: Cascade)
+  startPage       Int
+  endPage         Int
+  pagesRead       Int
+  duration        Int      // Duration in minutes
+  startTime       DateTime
+  endTime         DateTime
+  createdAt       DateTime @default(now())
+
+  @@index([progressId])
+  @@index([startTime])
+  @@map("reading_session")
+}
+
+// Book ratings and reviews
+model BookRating {
+  id            String   @id @default(cuid())
+  userId        String
+  bookId        String
+  book          Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rating        Float    // 0-5 scale
+  review        String?  @db.Text
+  hasSpoilers   Boolean  @default(false)
+  likesCount    Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Relation to user book if user has this book
+  userBook      UserBook? @relation(fields: [userId, bookId], references: [userId, bookId])
+  
+  commentsCount Int      @default(0)
+  viewsCount    Int      @default(0)
+
+  // Relations
+  reviewLikes   ReviewLike[]
+  comments      ReviewComment[]
+  reviewViews   ReviewView[]
+
+  @@unique([userId, bookId])
+  @@index([bookId])
+  @@index([rating])
+  @@index([createdAt])
+  @@map("book_rating")
+}
+
+// Review likes for community features
+model ReviewLike {
+  id        String   @id @default(cuid())
+  ratingId  String
+  rating    BookRating @relation(fields: [ratingId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([ratingId, userId])
+  @@index([ratingId])
+  @@index([userId])
+  @@map("review_like")
+}
+
+// Comments on book reviews (supports nested replies like Instagram)
+model ReviewComment {
+  id         String   @id @default(cuid())
+  content    String   @db.Text
+  authorId   String
+  author     User     @relation("ReviewCommentAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  ratingId   String
+  rating     BookRating @relation(fields: [ratingId], references: [id], onDelete: Cascade)
+  parentId   String?
+  parent     ReviewComment?  @relation("ReviewCommentReplies", fields: [parentId], references: [id])
+  replies    ReviewComment[] @relation("ReviewCommentReplies")
+  likes      ReviewCommentLike[]
+  likesCount Int      @default(0)
+  isEdited   Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([authorId])
+  @@index([ratingId])
+  @@index([parentId])
+  @@index([createdAt])
+  @@map("review_comment")
+}
+
+// Likes on review comments
+model ReviewCommentLike {
+  id        String        @id @default(cuid())
+  commentId String
+  comment   ReviewComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User          @relation("ReviewCommentLikeAuthor", fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime      @default(now())
+
+  @@unique([commentId, userId])
+  @@index([commentId])
+  @@index([userId])
+  @@map("review_comment_like")
+}
+
+// Individual review view records for deduplication
+model ReviewView {
+  id        String   @id @default(cuid())
+  ratingId  String
+  rating    BookRating @relation(fields: [ratingId], references: [id], onDelete: Cascade)
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([ratingId, userId])
+  @@index([ratingId])
+  @@index([userId])
+  @@map("review_view")
+}
+
+enum EFileType {
+  EPUB
+  PDF
+}
+
+enum EBookSource {
+  USER_UPLOAD
+  OPEN_LIBRARY
+  GOOGLE_BOOKS
+}
+
+model EBook {
+  id            String      @id @default(cuid())
+  bookId        String?
+  book          Book?       @relation(fields: [bookId], references: [id], onDelete: SetNull)
+  title         String
+  author        String
+  fileUrl       String
+  fileType      EFileType
+  fileSize      Int
+  isbn          String?
+  coverUrl      String?
+  description   String?     @db.Text
+  publisher     String?
+  publishedDate DateTime?
+  pages         Int?
+  language      String?
+  uploadedBy    String?
+  uploader      User?       @relation("EBookUploader", fields: [uploadedBy], references: [id], onDelete: SetNull)
+  source        EBookSource
+  sourceId      String?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  userEBooks    UserEBook[]
+
+
+  @@index([bookId])
+  @@index([fileType])
+  @@index([source])
+  @@index([uploadedBy])
+  @@map("ebook")
+}
+
+model UserEBook {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation("UserEBookUser", fields: [userId], references: [id], onDelete: Cascade)
+  ebookId     String
+  ebook       EBook    @relation(fields: [ebookId], references: [id], onDelete: Cascade)
+  currentPage Int      @default(0)
+  lastReadAt  DateTime @default(now())
+  bookmarks   Json
+  highlights  Json
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([userId, ebookId])
+  @@index([userId])
+  @@index([ebookId])
+  @@index([lastReadAt])
+  @@map("user_ebook")
+}

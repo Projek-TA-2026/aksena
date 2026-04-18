@@ -1,0 +1,91 @@
+// Library (Perpustakaan) locations for maps
+model Library {
+  id            String   @id @default(cuid())
+  name          String
+  type          LibraryType
+  address       String
+  city          String
+  province      String
+  postalCode    String?
+  country       String   @default("Indonesia")
+  latitude      Float
+  longitude     Float
+  phone         String?
+  email         String?
+  website       String?
+  description   String?  @db.Text
+  openingHours  Json?    // JSON object with day -> hours mapping
+  services      String[] // Array of services: "borrowing", "wifi", "study_rooms", etc.
+  facilities    String[] // Array of facilities
+  imageUrl      String?
+  isVerified    Boolean  @default(false)
+  isActive      Boolean  @default(true)
+  totalBooks    Int?     @default(0)
+  memberCount   Int?     @default(0)
+  visitCount    Int      @default(0)
+  rating        Float?
+  reviewCount   Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Relations
+  collections   LibraryCollection[]
+  reviews       LibraryReview[]
+
+  @@index([name])
+  @@index([city])
+  @@index([province])
+  @@index([type])
+  @@index([latitude, longitude])
+  @@map("library")
+}
+
+enum LibraryType {
+  PERPUSTAKAAN_NASIONAL    // National Library
+  PERPUSTAKAAN_PROVINSI    // Provincial Library
+  PERPUSTAKAAN_KABUPATEN   // District/City Library
+  PERPUSTAKAAN_KECAMATAN   // Sub-district Library
+  PERPUSTAKAAN_KELURAHAN   // Village Library
+  PERPUSTAKAAN_SEKOLAH     // School Library
+  PERPUSTAKAAN_UNIVERSITAS // University Library
+  PERPUSTAKAAN_KHUSUS      // Special/Private Library
+  TBM                      // Taman Bacaan Masyarakat
+}
+
+// Library book collections
+model LibraryCollection {
+  id          String   @id @default(cuid())
+  libraryId   String
+  library     Library  @relation(fields: [libraryId], references: [id], onDelete: Cascade)
+  bookId      String?  // Reference to catalog book
+  book        Book?    @relation(fields: [bookId], references: [id], onDelete: SetNull)
+  title       String
+  author      String?
+  isbn        String?
+  category    String?
+  quantity    Int      @default(1)
+  available   Int      @default(1)
+  createdAt   DateTime @default(now())
+
+  @@index([libraryId])
+  @@index([bookId])
+  @@index([title])
+  @@map("library_collection")
+}
+
+// Library reviews and ratings
+model LibraryReview {
+  id          String   @id @default(cuid())
+  libraryId   String
+  library     Library  @relation(fields: [libraryId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rating      Float    // 1-5 rating
+  review      String?  @db.Text
+  visitDate   DateTime?
+  createdAt   DateTime @default(now())
+
+  @@index([libraryId])
+  @@index([userId])
+  @@map("library_review")
+}
